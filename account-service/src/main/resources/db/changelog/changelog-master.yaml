@@ -1,0 +1,8 @@
+databaseChangeLog:
+  - preConditions:
+      onFail: HALT
+      onError: HALT
+
+  - include:
+      file: changes/001-create-account-tables.yaml
+      relativeToChangelogFile: true
