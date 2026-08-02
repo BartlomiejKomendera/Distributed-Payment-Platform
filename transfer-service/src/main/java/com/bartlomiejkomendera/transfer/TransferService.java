@@ -13,6 +13,22 @@ public class TransferService {
 
     private final TransferRepository repository;
 
+    private final AccountClient accountClient;
+
+    public TransferResponse getTransfer(UUID id) {
+        Transfer transfer = repository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Transfer not found: " + id));
+        return new TransferResponse(
+                transfer.getId(),
+                transfer.getFromAccountId(),
+                transfer.getToAccountId(),
+                transfer.getAmount(),
+                transfer.getCurrency(),
+                transfer.getStatus().name(),
+                transfer.getFailureReason()
+        );
+    }
+
     @Transactional
     public UUID createTransfer(CreateTransferRequest request) {
         validate(request);
@@ -27,6 +43,25 @@ public class TransferService {
 
         repository.save(transfer);
 
+        try {
+            accountClient.withdraw(
+                    request.fromAccountId(),
+                    transfer.getId(),
+                    request.amount()
+            );
+
+            accountClient.deposit(
+                    request.toAccountId(),
+                    transfer.getId(),
+                    request.amount()
+            );
+
+            transfer.complete();
+        } catch (Exception exception) {
+            transfer.fail(exception.getMessage());
+        }
+
+        repository.save(transfer);
         return transfer.getId();
     }
 
